@@ -3,7 +3,9 @@ import TaskList from '@/components/TaskList';
 import WeekGrid from '@/components/WeekGrid';
 import Orientation from '@/components/Orientation';
 import { requireRole } from '@/lib/auth';
-import { submitQuiz, submitTask, toggleTask } from './actions';
+import { saveSelfAssessment, submitQuiz, submitTask, toggleTask } from './actions';
+import { loadFloor } from '@/lib/floor';
+import { EvaluationForm, EvaluationView, FloorFeedback } from '@/components/Floor';
 import { gateFor, loadIntern, readingFor, TOTAL_WEEKS } from '@/lib/basecamp';
 
 export const metadata = { title: 'BaseCamp' };
@@ -31,6 +33,8 @@ export default async function BaseCampPage({ searchParams }: { searchParams: Pro
   const signoff = d.signoffs.find((s) => s.week_n === d.selected);
   const isOpen = d.selected === d.open && !signoff;
   const doneCount = d.tasks.filter((t) => d.progress.has(t.id)).length;
+  const floor = await loadFloor(me.id, d.selected, false);
+  const dayTitles = new Map(d.tasks.filter((t) => t.floor_day).map((t) => [t.floor_day as number, t.title]));
   const gate = gateFor(d.open);
   const book = readingFor(d.open);
   const toGate = gate.week - d.open;
@@ -84,6 +88,16 @@ export default async function BaseCampPage({ searchParams }: { searchParams: Pro
               <div className="note">All done. Your coach will review and sign off to unlock the next week.</div>
             ) : null}
           </div>
+
+          {floor ? <FloorFeedback floor={floor} dayTitles={dayTitles} /> : null}
+          {floor?.selfAssessment && floor.evalItems.length ? (
+            isOpen ? (
+              <EvaluationForm internId={me.id} week={d.selected} floor={floor} kind="self" action={saveSelfAssessment} />
+            ) : floor.selfEval ? (
+              <EvaluationView floor={floor} ev={floor.selfEval} title="Your self-assessment" />
+            ) : null
+          ) : null}
+          {floor?.mentorEval ? <EvaluationView floor={floor} ev={floor.mentorEval} title={`${floor.evalTitle}: from your mentor`} /> : null}
 
           <div className="row" style={{ gap: 16 }}>
             <div className="card dark" style={{ flex: '1 1 240px', padding: 20, gap: 8 }}>

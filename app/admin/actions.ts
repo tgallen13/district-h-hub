@@ -140,6 +140,25 @@ export async function deleteTask(formData: FormData) {
   redirect(`/admin/weeks/${n}?ok=deleted`);
 }
 
+// The floor track's mentor side for a week: theme, mentor guide (staff only),
+// evaluation title and note, and whether the intern self-assesses.
+export async function saveFloorWeek(formData: FormData) {
+  await requireRole(['admin']);
+  const n = Number(formData.get('n'));
+  const supabase = await createClient();
+  await supabase.from('floor_weeks').upsert({
+    week_n: n,
+    theme: clean(formData.get('theme'), 200),
+    mentor_guide: clean(formData.get('mentor_guide'), 40000),
+    eval_title: clean(formData.get('eval_title'), 200) || 'End-of-week evaluation',
+    eval_note: clean(formData.get('eval_note'), 500),
+    self_assessment: formData.get('self_assessment') === 'on',
+    updated_at: new Date().toISOString(),
+  });
+  revalidatePath(`/admin/weeks/${n}`);
+  redirect(`/admin/weeks/${n}?ok=floor`);
+}
+
 // Orientation ----------------------------------------------------------------
 
 export async function saveModule(formData: FormData) {

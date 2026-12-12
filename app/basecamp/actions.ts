@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth';
 import { answersFrom } from '@/lib/quiz';
+import { evaluationFields } from '@/lib/evaluation';
 
 // Row-level security enforces that interns can only touch tasks in their open
 // week, so these actions stay thin.
@@ -55,5 +56,20 @@ export async function submitQuiz(formData: FormData) {
   const taskId = String(formData.get('taskId'));
   const supabase = await createClient();
   await supabase.rpc('submit_quiz', { t_id: taskId, p_id: null, answers: answersFrom(formData) });
+  revalidatePath('/basecamp');
+}
+
+// The intern's self-assessment in a week that asks for one (Week 6).
+export async function saveSelfAssessment(formData: FormData) {
+  const me = await requireRole(['intern']);
+  const weekN = Number(formData.get('weekN'));
+  const supabase = await createClient();
+  await supabase.from('week_evaluations').upsert({
+    user_id: me.id,
+    week_n: weekN,
+    kind: 'self',
+    author: me.id,
+    ...evaluationFields(formData),
+  });
   revalidatePath('/basecamp');
 }

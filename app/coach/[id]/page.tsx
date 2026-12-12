@@ -7,7 +7,9 @@ import { requireRole, type Profile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { loadQuizzes } from '@/lib/quiz';
 import { finished, openWeekFrom, TOTAL_WEEKS, type Progress, type Signoff, type Task, type Week } from '@/lib/basecamp';
-import { signOff, undoSignoff } from '../actions';
+import { saveEvaluation, saveFloorReview, signOff, undoSignoff } from '../actions';
+import { loadFloor } from '@/lib/floor';
+import { EvaluationForm, EvaluationView, FloorReviewForms, MentorGuide } from '@/components/Floor';
 
 export const metadata = { title: 'Intern' };
 
@@ -47,6 +49,10 @@ export default async function InternDetail({
     : { data: [] };
   const prog = new Map(((progress ?? []) as Progress[]).map((x) => [x.task_id, x]));
   const quizzes = await loadQuizzes('basecamp', taskList.map((t) => t.id), id);
+  const floor = await loadFloor(id, selected, true);
+  const dayTitles = new Map(taskList.filter((t) => t.floor_day).map((t) => [t.floor_day as number, t.title]));
+  const weekOpen = selected === open && !signoff;
+  const needsEval = !!floor && floor.evalItems.length > 0 && !floor.mentorEval;
   const doneCount = taskList.filter((t) => prog.has(t.id)).length;
 
   let signer = '';
@@ -86,6 +92,21 @@ export default async function InternDetail({
             <TaskList tasks={taskList} progress={prog} editable={false} quizzes={quizzes} />
           </div>
 
+          {floor ? (
+            <>
+              <MentorGuide floor={floor} week={selected} />
+              <FloorReviewForms internId={id} week={selected} floor={floor} dayTitles={dayTitles} editable={weekOpen} action={saveFloorReview} />
+              {floor.evalItems.length ? (
+                weekOpen ? (
+                  <EvaluationForm internId={id} week={selected} floor={floor} kind="mentor" action={saveEvaluation} />
+                ) : floor.mentorEval ? (
+                  <EvaluationView floor={floor} ev={floor.mentorEval} title={floor.evalTitle} />
+                ) : null
+              ) : null}
+              {!weekOpen && floor.selfEval ? <EvaluationView floor={floor} ev={floor.selfEval} title="Intern's self-assessment" /> : null}
+            </>
+          ) : null}
+
           {signoff ? (
             <div className="card" style={{ gap: 10 }}>
               <span className="badge">
@@ -104,6 +125,7 @@ export default async function InternDetail({
           ) : selected === open ? (
             <form action={signOff} className="card" style={{ gap: 12 }}>
               <h3 style={{ fontSize: 18 }}>Sign off week {selected}</h3>
+              {needsEval ? <p className="warn">Record the end-of-week evaluation above before you sign off.</p> : null}
               <p className="sub">
                 {doneCount === taskList.length
                   ? 'Everything is marked done. Signing off unlocks the next week for them.'
@@ -115,7 +137,7 @@ export default async function InternDetail({
                 <label htmlFor="note">Note for {p.full_name.split(' ')[0] || 'them'} (optional)</label>
                 <textarea id="note" name="note" className="textarea" placeholder="What went well, what to work on next week" />
               </div>
-              <button className="btn blue" type="submit" style={{ alignSelf: 'flex-start' }}>
+              <button className="btn blue" type="submit" style={{ alignSelf: 'flex-start' }} disabled={needsEval}>
                 {selected === TOTAL_WEEKS ? 'Sign off the Instructor gate' : `Sign off and unlock week ${selected + 1}`}
               </button>
             </form>

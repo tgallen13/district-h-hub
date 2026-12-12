@@ -28,7 +28,7 @@ export default function Quiz({
     return (
       <div className="quiz">
         <div className="quiz-head">
-          <span className="t">Lesson check</span>
+          <span className="t">{mc.length ? 'Lesson check' : 'Reflection'}</span>
           {quiz.passed ? (
             <span className="badge">Passed{quiz.tries > 1 ? ` in ${quiz.tries} tries` : ''}</span>
           ) : (
@@ -56,14 +56,18 @@ export default function Quiz({
   return (
     <details className="quiz" open={!!last}>
       <summary className="btn blue" style={{ listStyle: 'none', display: 'inline-flex' }}>
-        {last ? 'Keep going on the lesson check' : 'Take the lesson check'}
+        {!mc.length ? 'Write your reflection' : last ? 'Keep going on the lesson check' : 'Take the lesson check'}
       </summary>
       <form action={action} className="stack" style={{ marginTop: 14, gap: 18 }}>
         <input type="hidden" name="taskId" value={taskId} />
-        <p className="sub">
-          Get every multiple-choice question right to finish this lesson. Take it as many times as you need. The reflection
-          isn&apos;t graded. Leadership reads it each week.
-        </p>
+        {mc.length ? (
+          <p className="sub">
+            Get every multiple-choice question right to finish this lesson. Take it as many times as you need. The reflection
+            isn&apos;t graded. Leadership reads it each week.
+          </p>
+        ) : (
+          <p className="sub">Answer each question to finish the day. It isn&apos;t graded. Your mentor and leadership read it each week.</p>
+        )}
         {last && last.correct < last.total ? (
           <p className="quiz-flag" role="status">
             {last.correct} of {last.total} right. Reread the lesson and look again at the questions marked below.
@@ -107,7 +111,7 @@ export default function Quiz({
         })}
 
         <div>
-          <button className="btn primary" type="submit">Check my answers</button>
+          <button className="btn primary" type="submit">{mc.length ? 'Check my answers' : 'Submit'}</button>
         </div>
       </form>
     </details>

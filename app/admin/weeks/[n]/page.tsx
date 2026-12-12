@@ -4,11 +4,12 @@ import Shell from '@/components/Shell';
 import { requireRole } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import type { Task, Week } from '@/lib/basecamp';
-import { deleteTask, saveTask, saveWeek } from '../../actions';
+import { deleteTask, saveFloorWeek, saveTask, saveWeek } from '../../actions';
+import { bySection, type ChecklistItem, type EvalItem } from '@/lib/floor';
 
 export const metadata = { title: 'Edit week' };
 
-const OK: Record<string, string> = { week: 'Week saved.', task: 'Item saved.', deleted: 'Item removed.' };
+const OK: Record<string, string> = { floor: 'Mentor side saved.', week: 'Week saved.', task: 'Item saved.', deleted: 'Item removed.' };
 const KIND_LABEL = { lesson: 'Lesson', film: 'Filmed rep (link)', homework: 'Homework (written)', huddle: 'Huddle' } as const;
 
 function KindSelect({ id, value }: { id: string; value?: string }) {
@@ -61,10 +62,16 @@ export default async function EditWeek({ params, searchParams }: { params: Promi
   if (!Number.isInteger(n) || n < 1 || n > 24) notFound();
 
   const supabase = await createClient();
-  const [{ data: week }, { data: tasks }] = await Promise.all([
+  const [{ data: week }, { data: tasks }, { data: fw }, { data: checks }, { data: evals }] = await Promise.all([
     supabase.from('weeks').select('*').eq('n', n).single(),
     supabase.from('tasks').select('*').eq('week_n', n).order('sort'),
+    supabase.from('floor_weeks').select('*').eq('week_n', n).maybeSingle(),
+    supabase.from('floor_checklist_items').select('id, sort, section, label').eq('week_n', n).order('sort'),
+    supabase.from('eval_items').select('id, sort, label, detail').eq('week_n', n).order('sort'),
   ]);
+  const floor = fw as { theme: string; mentor_guide: string; self_assessment: boolean; eval_title: string; eval_note: string } | null;
+  const checklist = (checks ?? []) as ChecklistItem[];
+  const evalItems = (evals ?? []) as EvalItem[];
   if (!week) notFound();
   const w = week as Week;
   const list = (tasks ?? []) as Task[];
@@ -101,6 +108,53 @@ export default async function EditWeek({ params, searchParams }: { params: Promi
           <input type="checkbox" name="is_gate" defaultChecked={w.is_gate} style={{ width: 20, height: 20 }} /> This is a gate week
         </label>
         <button className="btn blue" type="submit" style={{ alignSelf: 'flex-start' }}>Save week</button>
+      </form>
+
+      <form action={saveFloorWeek} className="card">
+        <input type="hidden" name="n" value={n} />
+        <div className="eyebrow">Mentor side</div>
+        <p className="sub">Only staff see the mentor guide. It shows on each intern&apos;s page for this week, above the floor day reviews.</p>
+        <div className="field">
+          <label htmlFor="theme">Floor theme</label>
+          <input id="theme" name="theme" className="input" defaultValue={floor?.theme ?? ''} placeholder="For example, Learning names and building familiarity" />
+        </div>
+        <div className="field">
+          <label htmlFor="mentor_guide">Mentor guide</label>
+          <textarea id="mentor_guide" name="mentor_guide" className="textarea" style={{ minHeight: 260 }} defaultValue={floor?.mentor_guide ?? ''} />
+        </div>
+        <div className="row" style={{ gap: 12 }}>
+          <div className="field">
+            <label htmlFor="eval_title">End-of-week evaluation title</label>
+            <input id="eval_title" name="eval_title" className="input" defaultValue={floor?.eval_title ?? 'End-of-week evaluation'} />
+          </div>
+          <div className="field">
+            <label htmlFor="eval_note">Note above the ratings</label>
+            <input id="eval_note" name="eval_note" className="input" defaultValue={floor?.eval_note ?? ''} />
+          </div>
+        </div>
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 500 }}>
+          <input type="checkbox" name="self_assessment" defaultChecked={floor?.self_assessment ?? false} style={{ width: 20, height: 20 }} /> The intern rates themselves on the evaluation this week
+        </label>
+        {checklist.length ? (
+          <details className="reader">
+            <summary>After-each-day checklist ({checklist.length} items)</summary>
+            <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+              {bySection(checklist).map(([sec, items]) => (
+                <div key={sec}>
+                  <div className="sub" style={{ fontWeight: 600 }}>{sec}</div>
+                  <ul className="ticks">{items.map((i) => <li key={i.id}>{i.label}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
+        {evalItems.length ? (
+          <details className="reader">
+            <summary>Evaluation items ({evalItems.length})</summary>
+            <ul className="ticks" style={{ marginTop: 8 }}>{evalItems.map((i) => <li key={i.id}>{i.label}{i.detail ? `: ${i.detail}` : ''}</li>)}</ul>
+          </details>
+        ) : null}
+        <button className="btn blue" type="submit" style={{ alignSelf: 'flex-start' }}>Save mentor side</button>
       </form>
 
       <section className="card" style={{ gap: 0 }}>

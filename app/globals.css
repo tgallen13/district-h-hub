@@ -142,3 +142,19 @@ details.quiz > summary::-webkit-details-marker { display: none; }
 .quiz-answer { margin: 0; white-space: pre-wrap; color: var(--ink); font-size: 14px; line-height: 1.5; }
 .quiz-note { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-tint); color: var(--accent-ink); font-size: 14px; line-height: 1.5; }
 .lesson a { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Floor track: mentor reviews and evaluations */
+.floor-day { border-top: 1px solid var(--line2); padding: 12px 0; }
+.floor-day > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.floor-day > summary::-webkit-details-marker { display: none; }
+.check-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.check-group legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.check input { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg label { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+.seg label:has(input:checked) { border-color: var(--blue); background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
+.ticks { margin: 4px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.ticks li::before { content: '○  '; }
+.ticks li.on { color: var(--ink); }
+.ticks li.on::before { content: '✓  '; color: var(--green); font-weight: 700; }
