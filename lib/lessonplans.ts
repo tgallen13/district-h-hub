@@ -7,6 +7,10 @@ export type WarmupRow = { movement: string; time: string; demo: string; purpose:
 export type Plan = {
   workout: string;
   warmup: WarmupRow[];
+  // Week 8 on: the specific warm-up and how it ties to the workout.
+  demands: string;
+  specific: WarmupRow[];
+  connection: string;
   safety: string;
   semi_private: string;
   timing: string;
@@ -26,6 +30,8 @@ export type LessonPlan = {
 };
 
 export const WARMUP_ROWS = 7;
+export const SPECIFIC_ROWS = 6;
+export const SPECIFIC_FROM_WEEK = 8;
 export const TZ = 'America/Chicago';
 
 export const STATUS: Record<LessonPlan['status'], string> = {
@@ -41,22 +47,29 @@ export const PLAN_CHECKS: [string, string][] = [
   ['fit', 'Warm-up appropriate for the class and the workout'],
   ['order', 'Movements, order, and timing make sense'],
   ['clear', 'Instructions are short and clear; demonstrations are planned'],
-  ['purpose', 'Purpose of each movement is stated'],
+  ['purpose', 'Purpose of each movement is stated (from Week 8, tied to the workout)'],
   ['safety', 'Safety and limitations plan is sound'],
   ['bounds', 'Stays within approved boundaries (no on-the-fly changes)'],
 ];
 
 const text = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? '').trim().slice(0, max);
 
-export function planFromForm(f: FormData): Plan {
-  const warmup: WarmupRow[] = [];
-  for (let i = 1; i <= WARMUP_ROWS; i++) {
-    const row = { movement: text(f, `wm${i}`, 200), time: text(f, `wt${i}`, 100), demo: text(f, `wd${i}`, 400), purpose: text(f, `wp${i}`, 400) };
-    if (row.movement || row.time || row.demo || row.purpose) warmup.push(row);
+function rows(f: FormData, prefix: string, n: number): WarmupRow[] {
+  const out: WarmupRow[] = [];
+  for (let i = 1; i <= n; i++) {
+    const row = { movement: text(f, `${prefix}m${i}`, 200), time: text(f, `${prefix}t${i}`, 100), demo: text(f, `${prefix}d${i}`, 400), purpose: text(f, `${prefix}p${i}`, 400) };
+    if (row.movement || row.time || row.demo || row.purpose) out.push(row);
   }
+  return out;
+}
+
+export function planFromForm(f: FormData): Plan {
   return {
     workout: text(f, 'workout'),
-    warmup,
+    warmup: rows(f, 'w', WARMUP_ROWS),
+    demands: text(f, 'demands'),
+    specific: rows(f, 's', SPECIFIC_ROWS),
+    connection: text(f, 'connection'),
     safety: text(f, 'safety'),
     semi_private: text(f, 'semi_private'),
     timing: text(f, 'timing'),

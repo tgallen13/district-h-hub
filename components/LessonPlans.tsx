@@ -1,5 +1,5 @@
 import type { FloorWeek } from '@/lib/floor';
-import { classLabel, hoursAhead, isoToChicagoInput, PLAN_CHECKS, STATUS, WARMUP_ROWS, type LessonPlan } from '@/lib/lessonplans';
+import { classLabel, hoursAhead, isoToChicagoInput, PLAN_CHECKS, SPECIFIC_FROM_WEEK, SPECIFIC_ROWS, STATUS, WARMUP_ROWS, type LessonPlan, type WarmupRow } from '@/lib/lessonplans';
 
 type Action = (formData: FormData) => Promise<void>;
 
@@ -30,26 +30,56 @@ function PlanView({ p }: { p: LessonPlan }) {
   return (
     <div className="stack" style={{ gap: 8, marginTop: 10 }}>
       {line('Workout and intended stimulus', plan.workout)}
-      {plan.warmup?.length ? (
-        <div>
-          <div className="sub" style={{ fontWeight: 600 }}>General warm-up</div>
-          <ol style={{ margin: '4px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15 }}>
-            {plan.warmup.map((r, i) => (
-              <li key={i}>
-                <strong>{r.movement || 'Movement'}</strong>
-                {r.time ? ` · ${r.time}` : ''}
-                {r.demo ? <div className="sub">Demo and key instruction: {r.demo}</div> : null}
-                {r.purpose ? <div className="sub">Purpose: {r.purpose}</div> : null}
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
+      {line('What the movements demand', plan.demands)}
+      <RowsView title="General warm-up" rows={plan.warmup} />
+      <RowsView title="Specific warm-up" rows={plan.specific} />
+      {line('How the specific warm-up connects to the workout', plan.connection)}
       {line('Safety and limitations', plan.safety)}
       {line('Semi-private plan review', plan.semi_private)}
       {line('Timing and transitions', plan.timing)}
       {line('Briefing plan', plan.briefing)}
     </div>
+  );
+}
+
+function RowsView({ title, rows }: { title: string; rows?: WarmupRow[] }) {
+  if (!rows?.length) return null;
+  return (
+    <div>
+      <div className="sub" style={{ fontWeight: 600 }}>{title}</div>
+      <ol style={{ margin: '4px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15 }}>
+        {rows.map((r, i) => (
+          <li key={i}>
+            <strong>{r.movement || 'Movement'}</strong>
+            {r.time ? ` · ${r.time}` : ''}
+            {r.demo ? <div className="sub">Demo and key instruction: {r.demo}</div> : null}
+            {r.purpose ? <div className="sub">Purpose: {r.purpose}</div> : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function RowsField({ legend, hint, prefix, n, rows, requiredFirst }: { legend: string; hint: string; prefix: string; n: number; rows?: WarmupRow[]; requiredFirst: boolean }) {
+  return (
+    <fieldset className="check-group">
+      <legend>{legend}</legend>
+      <span className="sub">{hint}</span>
+      {Array.from({ length: n }, (_, i) => {
+        const r = rows?.[i];
+        const k = i + 1;
+        return (
+          <div key={i} className="lp-row">
+            <span className="lp-n">{k}</span>
+            <input name={`${prefix}m${k}`} className="input" placeholder="Movement or drill" aria-label={`${legend}: movement ${k}`} defaultValue={r?.movement ?? ''} required={requiredFirst && i === 0} />
+            <input name={`${prefix}t${k}`} className="input" placeholder="Time or reps" aria-label={`${legend}: time or reps ${k}`} defaultValue={r?.time ?? ''} />
+            <input name={`${prefix}d${k}`} className="input" placeholder="Demo and key instruction" aria-label={`${legend}: demonstration and key instruction ${k}`} defaultValue={r?.demo ?? ''} />
+            <input name={`${prefix}p${k}`} className="input" placeholder="Purpose" aria-label={`${legend}: purpose ${k}`} defaultValue={r?.purpose ?? ''} />
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -69,7 +99,7 @@ function Feedback({ p, floor }: { p: LessonPlan; floor: FloorWeek }) {
 function PlanForm({ p, week, action, submitLabel }: { p?: LessonPlan; week: number; action: Action; submitLabel: string }) {
   const plan = p?.plan ?? {};
   const key = p?.id ?? 'new';
-  const rows = Array.from({ length: WARMUP_ROWS }, (_, i) => plan.warmup?.[i]);
+  const specific = week >= SPECIFIC_FROM_WEEK;
   return (
     <form action={action} className="stack" style={{ gap: 14, marginTop: 12 }}>
       <input type="hidden" name="weekN" value={week} />
@@ -82,19 +112,36 @@ function PlanForm({ p, week, action, submitLabel }: { p?: LessonPlan; week: numb
         <label htmlFor={`w-${key}`}>Workout: name, movements, and intended stimulus</label>
         <textarea id={`w-${key}`} name="workout" className="textarea" required defaultValue={plan.workout ?? ''} style={{ minHeight: 64 }} />
       </div>
-      <fieldset className="check-group">
-        <legend>General warm-up, in order</legend>
-        <span className="sub">For each movement: time or reps, your demonstration and the one key instruction you will give, and its purpose.</span>
-        {rows.map((r, i) => (
-          <div key={i} className="lp-row">
-            <span className="lp-n">{i + 1}</span>
-            <input name={`wm${i + 1}`} className="input" placeholder="Movement or drill" aria-label={`Movement ${i + 1}`} defaultValue={r?.movement ?? ''} required={i === 0} />
-            <input name={`wt${i + 1}`} className="input" placeholder="Time or reps" aria-label={`Time or reps ${i + 1}`} defaultValue={r?.time ?? ''} />
-            <input name={`wd${i + 1}`} className="input" placeholder="Demo and key instruction" aria-label={`Demonstration and key instruction ${i + 1}`} defaultValue={r?.demo ?? ''} />
-            <input name={`wp${i + 1}`} className="input" placeholder="Purpose" aria-label={`Purpose ${i + 1}`} defaultValue={r?.purpose ?? ''} />
+      {specific ? (
+        <div className="field">
+          <label htmlFor={`dm-${key}`}>What do the workout&apos;s movements demand? Positions, ranges, loads, speed</label>
+          <textarea id={`dm-${key}`} name="demands" className="textarea" required defaultValue={plan.demands ?? ''} style={{ minHeight: 56 }} />
+        </div>
+      ) : null}
+      <RowsField
+        legend="General warm-up, in order"
+        hint="For each movement: time or reps, your demonstration and the one key instruction you will give, and its purpose."
+        prefix="w"
+        n={WARMUP_ROWS}
+        rows={plan.warmup}
+        requiredFirst
+      />
+      {specific ? (
+        <>
+          <RowsField
+            legend="Specific warm-up, tied to the workout"
+            hint="Same columns. The purpose of each movement should say how it prepares members for the workout."
+            prefix="s"
+            n={SPECIFIC_ROWS}
+            rows={plan.specific}
+            requiredFirst
+          />
+          <div className="field">
+            <label htmlFor={`cn-${key}`}>How the specific warm-up connects to the workout, and the why you will tell members</label>
+            <textarea id={`cn-${key}`} name="connection" className="textarea" required defaultValue={plan.connection ?? ''} style={{ minHeight: 56 }} />
           </div>
-        ))}
-      </fieldset>
+        </>
+      ) : null}
       <div className="field">
         <label htmlFor={`s-${key}`}>Safety and limitations: what you will do if you see a concern or a member with a limitation</label>
         <textarea id={`s-${key}`} name="safety" className="textarea" required defaultValue={plan.safety ?? ''} style={{ minHeight: 56 }} />
