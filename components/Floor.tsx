@@ -39,6 +39,8 @@ export function FloorReviewForms({
   editable: boolean;
   action: Action;
 }) {
+  // A week can be on the floor track for lesson plans alone, before its floor days exist.
+  if (!dayTitles.size && !floor.reviews.size) return null;
   const sections = bySection(floor.checklist);
   return (
     <div className="card" style={{ gap: 10 }}>
