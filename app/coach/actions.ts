@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth';
 import { evaluationFields } from '@/lib/evaluation';
+import { PLAN_CHECKS } from '@/lib/lessonplans';
 
 // The database only accepts a sign-off for the intern's open week and only an
 // undo of their latest sign-off, so weeks always unlock in order.
@@ -87,6 +88,27 @@ export async function saveEvaluation(formData: FormData) {
     author: me.id,
     ...evaluationFields(formData),
   });
+  revalidatePath(`/coach/${internId}`);
+  redirect(`/coach/${internId}?week=${weekN}`);
+}
+
+// The mentor's decision on a lesson plan. The database stamps the reviewer and
+// time and won't let the review touch the intern's plan.
+export async function reviewLessonPlan(formData: FormData) {
+  await requireRole(['admin', 'coach']);
+  const internId = String(formData.get('internId'));
+  const weekN = Number(formData.get('weekN'));
+  const planId = String(formData.get('planId'));
+  const status = String(formData.get('status'));
+  if (!['approved', 'changes', 'revise'].includes(status)) return;
+  const keys = new Set(PLAN_CHECKS.map(([k]) => k));
+  const text = (k: string) => String(formData.get(k) ?? '').trim().slice(0, 2000);
+  const supabase = await createClient();
+  await supabase
+    .from('lesson_plans')
+    .update({ status, checks: formData.getAll('checks').map(String).filter((k) => keys.has(k)), strong: text('strong'), change: text('change') })
+    .eq('id', planId)
+    .eq('user_id', internId);
   revalidatePath(`/coach/${internId}`);
   redirect(`/coach/${internId}?week=${weekN}`);
 }

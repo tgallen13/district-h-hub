@@ -1,5 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
+import type { LessonPlan } from '@/lib/lessonplans';
 
 // The floor track: what the mentor sees and does for one intern's week, and
 // what the intern sees back. Row-level security decides who gets what: the
@@ -30,6 +31,8 @@ export type Evaluation = {
 export type FloorWeek = {
   theme: string;
   selfAssessment: boolean;
+  lessonPlans: boolean;
+  plans: LessonPlan[];
   evalTitle: string;
   evalNote: string;
   mentorGuide: string | null; // staff only
@@ -54,17 +57,28 @@ export async function loadFloor(userId: string, week: number, staff: boolean): P
     supabase.from('week_evaluations').select('kind, author, ratings, strengths, develop, next_focus, updated_at').eq('user_id', userId).eq('week_n', week),
     staff ? supabase.from('floor_weeks').select('mentor_guide').eq('week_n', week).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const i = ((info ?? []) as { theme: string; self_assessment: boolean; eval_title: string; eval_note: string }[])[0];
+  const i = ((info ?? []) as { theme: string; self_assessment: boolean; eval_title: string; eval_note: string; lesson_plans?: boolean }[])[0];
   if (!i) return null;
+  const { data: plans } = i.lesson_plans
+    ? await supabase
+        .from('lesson_plans')
+        .select('id, class_at, plan, status, submitted_at, reviewer, checks, strong, change, reviewed_at')
+        .eq('user_id', userId)
+        .eq('week_n', week)
+        .order('class_at')
+    : { data: [] };
+  const lp = (plans ?? []) as LessonPlan[];
 
   const rv = (reviews ?? []) as FloorReview[];
   const ev = (evals ?? []) as Evaluation[];
-  const ids = [...new Set([...rv.map((r) => r.reviewer), ...ev.map((e) => e.author)])];
+  const ids = [...new Set([...rv.map((r) => r.reviewer), ...ev.map((e) => e.author), ...lp.flatMap((p) => (p.reviewer ? [p.reviewer] : []))])];
   const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name, email').in('id', ids) : { data: [] };
 
   return {
     theme: i.theme,
     selfAssessment: i.self_assessment,
+    lessonPlans: !!i.lesson_plans,
+    plans: lp,
     evalTitle: i.eval_title,
     evalNote: i.eval_note,
     mentorGuide: staff ? ((guide.data as { mentor_guide: string } | null)?.mentor_guide ?? '') : null,

@@ -158,3 +158,6 @@ details.quiz > summary::-webkit-details-marker { display: none; }
 .ticks li::before { content: '○  '; }
 .ticks li.on { color: var(--ink); }
 .ticks li.on::before { content: '✓  '; color: var(--green); font-weight: 700; }
+.lp-row { display: grid; grid-template-columns: 20px 1.2fr 0.7fr 1.6fr 1.2fr; gap: 8px; align-items: center; }
+.lp-n { font-weight: 600; color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) { .lp-row { grid-template-columns: 20px 1fr; } .lp-row > input:not(:nth-child(2)) { grid-column: 2; } }

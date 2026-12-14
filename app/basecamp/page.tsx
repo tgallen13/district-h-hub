@@ -3,7 +3,8 @@ import TaskList from '@/components/TaskList';
 import WeekGrid from '@/components/WeekGrid';
 import Orientation from '@/components/Orientation';
 import { requireRole } from '@/lib/auth';
-import { saveSelfAssessment, submitQuiz, submitTask, toggleTask } from './actions';
+import { saveLessonPlan, saveSelfAssessment, submitQuiz, submitTask, toggleTask, withdrawLessonPlan } from './actions';
+import { InternLessonPlans } from '@/components/LessonPlans';
 import { loadFloor } from '@/lib/floor';
 import { EvaluationForm, EvaluationView, FloorFeedback } from '@/components/Floor';
 import { gateFor, loadIntern, readingFor, TOTAL_WEEKS } from '@/lib/basecamp';
@@ -89,6 +90,7 @@ export default async function BaseCampPage({ searchParams }: { searchParams: Pro
             ) : null}
           </div>
 
+          {floor ? <InternLessonPlans week={d.selected} floor={floor} editable={isOpen} save={saveLessonPlan} withdraw={withdrawLessonPlan} /> : null}
           {floor ? <FloorFeedback floor={floor} dayTitles={dayTitles} /> : null}
           {floor?.selfAssessment && floor.evalItems.length ? (
             isOpen ? (

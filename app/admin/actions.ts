@@ -153,6 +153,7 @@ export async function saveFloorWeek(formData: FormData) {
     eval_title: clean(formData.get('eval_title'), 200) || 'End-of-week evaluation',
     eval_note: clean(formData.get('eval_note'), 500),
     self_assessment: formData.get('self_assessment') === 'on',
+    lesson_plans: formData.get('lesson_plans') === 'on',
     updated_at: new Date().toISOString(),
   });
   revalidatePath(`/admin/weeks/${n}`);

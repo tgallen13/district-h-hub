@@ -69,7 +69,7 @@ export default async function EditWeek({ params, searchParams }: { params: Promi
     supabase.from('floor_checklist_items').select('id, sort, section, label').eq('week_n', n).order('sort'),
     supabase.from('eval_items').select('id, sort, label, detail').eq('week_n', n).order('sort'),
   ]);
-  const floor = fw as { theme: string; mentor_guide: string; self_assessment: boolean; eval_title: string; eval_note: string } | null;
+  const floor = fw as { theme: string; mentor_guide: string; self_assessment: boolean; lesson_plans?: boolean; eval_title: string; eval_note: string } | null;
   const checklist = (checks ?? []) as ChecklistItem[];
   const evalItems = (evals ?? []) as EvalItem[];
   if (!week) notFound();
@@ -134,6 +134,9 @@ export default async function EditWeek({ params, searchParams }: { params: Promi
         </div>
         <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 500 }}>
           <input type="checkbox" name="self_assessment" defaultChecked={floor?.self_assessment ?? false} style={{ width: 20, height: 20 }} /> The intern rates themselves on the evaluation this week
+        </label>
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 500 }}>
+          <input type="checkbox" name="lesson_plans" defaultChecked={floor?.lesson_plans ?? false} style={{ width: 20, height: 20 }} /> The intern submits lesson plans for the mentor to approve this week
         </label>
         {checklist.length ? (
           <details className="reader">

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth';
 import { answersFrom } from '@/lib/quiz';
 import { evaluationFields } from '@/lib/evaluation';
+import { chicagoToIso, planFromForm } from '@/lib/lessonplans';
 
 // Row-level security enforces that interns can only touch tasks in their open
 // week, so these actions stay thin.
@@ -71,5 +72,32 @@ export async function saveSelfAssessment(formData: FormData) {
     author: me.id,
     ...evaluationFields(formData),
   });
+  revalidatePath('/basecamp');
+}
+
+// Lesson plans: submit a new one, or edit and resubmit one the mentor hasn't
+// approved. The database resets the status to submitted and keeps the
+// mentor's fields out of reach.
+export async function saveLessonPlan(formData: FormData) {
+  const me = await requireRole(['intern']);
+  const planId = String(formData.get('planId') ?? '');
+  const weekN = Number(formData.get('weekN'));
+  const classAt = chicagoToIso(String(formData.get('class_at') ?? ''));
+  if (!classAt) return;
+  const plan = planFromForm(formData);
+  const supabase = await createClient();
+  if (/^[0-9a-f-]{36}$/.test(planId)) {
+    await supabase.from('lesson_plans').update({ class_at: classAt, plan }).eq('id', planId).eq('user_id', me.id);
+  } else {
+    await supabase.from('lesson_plans').insert({ user_id: me.id, week_n: weekN, class_at: classAt, plan });
+  }
+  revalidatePath('/basecamp');
+}
+
+export async function withdrawLessonPlan(formData: FormData) {
+  const me = await requireRole(['intern']);
+  const planId = String(formData.get('planId') ?? '');
+  const supabase = await createClient();
+  await supabase.from('lesson_plans').delete().eq('id', planId).eq('user_id', me.id);
   revalidatePath('/basecamp');
 }

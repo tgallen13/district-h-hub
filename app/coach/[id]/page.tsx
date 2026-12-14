@@ -7,7 +7,8 @@ import { requireRole, type Profile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { loadQuizzes } from '@/lib/quiz';
 import { finished, openWeekFrom, TOTAL_WEEKS, type Progress, type Signoff, type Task, type Week } from '@/lib/basecamp';
-import { saveEvaluation, saveFloorReview, signOff, undoSignoff } from '../actions';
+import { reviewLessonPlan, saveEvaluation, saveFloorReview, signOff, undoSignoff } from '../actions';
+import { MentorLessonPlans } from '@/components/LessonPlans';
 import { loadFloor } from '@/lib/floor';
 import { EvaluationForm, EvaluationView, FloorReviewForms, MentorGuide } from '@/components/Floor';
 
@@ -95,6 +96,7 @@ export default async function InternDetail({
           {floor ? (
             <>
               <MentorGuide floor={floor} week={selected} />
+              <MentorLessonPlans internId={id} week={selected} floor={floor} editable={weekOpen} review={reviewLessonPlan} />
               <FloorReviewForms internId={id} week={selected} floor={floor} dayTitles={dayTitles} editable={weekOpen} action={saveFloorReview} />
               {floor.evalItems.length ? (
                 weekOpen ? (
